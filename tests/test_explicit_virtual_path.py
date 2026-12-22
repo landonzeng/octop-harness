@@ -101,10 +101,15 @@ def test_explicit_execute_does_not_rewrite_command_env_or_output(tmp_path: Path)
     )
     seen: dict[str, object] = {}
 
-    def fake_execute(command: str, *, timeout: int | None = None) -> ExecuteResponse:
+    def fake_execute(
+        command: str,
+        *,
+        timeout: int | None = None,
+        env: dict[str, str] | None = None,
+    ) -> ExecuteResponse:
         del timeout
         seen["command"] = command
-        seen["env"] = dict(backend._env)
+        seen["env"] = dict(env or {})
         return ExecuteResponse(output=literal, exit_code=0, truncated=False)
 
     backend._execute_on_host = fake_execute  # type: ignore[method-assign]
@@ -122,8 +127,8 @@ def test_explicit_flag_skips_same_drive_artifacts_shortcut(tmp_path: Path, monke
 
     def fake_resolve(self: Path, *args: object, **kwargs: object) -> Path:
         raw = os.fspath(self)
-        # POSIX pathlib drops the slash in ``C:/``, so the path object is ``C:``.
-        if raw in {"/", "C:", "C:/", "C:\\"}:
+        # POSIX pathlib drops the slash in ``C:/``; Windows Path("/") is "\\".
+        if raw in {"/", os.sep, "C:", "C:/", "C:\\"}:
             return host
         return original(self, *args, **kwargs)
 
